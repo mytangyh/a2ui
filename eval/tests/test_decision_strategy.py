@@ -53,29 +53,27 @@ def test_tasks_accept_decision_backend_on_v1_0_and_v0_9_1() -> None:
 
 def test_report_evals_strategy_summary_and_compare_table() -> None:
     fake_log = {
-        "samples": [
-            {
-                "scores": {
-                    "a2ui_scorer": {"value": 1.0},
-                    "measured_model_graded_qa": {"value": "C"},
-                },
-                "metadata": {
-                    "decision_backend": "gemini",
-                    "decision_backend_kind": "gemini",
-                    "decision_model_id": "gemini-decision-1",
-                    "decision_latency_ms": 220.0,
-                    "decision_round_trips": 2,
-                    "decision_fallback": False,
-                },
-                "model_usage": {
-                    "google/gemini-3.6-flash": {
-                        "input_tokens": 1700,
-                        "output_tokens": 800,
-                    }
-                },
-                "total_time": 8.5,
-            }
-        ]
+        "samples": [{
+            "scores": {
+                "a2ui_scorer": {"value": 1.0},
+                "measured_model_graded_qa": {"value": "C"},
+            },
+            "metadata": {
+                "decision_backend": "gemini",
+                "decision_backend_kind": "gemini",
+                "decision_model_id": "gemini-decision-1",
+                "decision_latency_ms": 220.0,
+                "decision_round_trips": 2,
+                "decision_fallback": False,
+            },
+            "model_usage": {
+                "google/gemini-3.6-flash": {
+                    "input_tokens": 1700,
+                    "output_tokens": 800,
+                }
+            },
+            "total_time": 8.5,
+        }]
     }
     summary = report_evals.strategy_summary(fake_log)
     assert summary["algorithmic_pass_rate"] == 1.0
@@ -89,24 +87,20 @@ def test_report_evals_strategy_summary_and_compare_table() -> None:
         ]
     }
     assert report_evals.strategy_summary(fallback_log)["fallback_rate"] == 0.5
-    table = compare_strategies.render_markdown_table(
-        [
-            {
-                "version": "1.0",
-                "strategy": "decision",
-                "decision_backend": "gemini",
-                "total_samples": 1,
-                "algorithmic_pass_rate": 1.0,
-                "judge_pass_rate": 1.0,
-                "combined_pass_rate": 1.0,
-                "median_input_tokens": 1700.0,
-                "median_output_tokens": 800.0,
-                "median_duration_seconds": 8.5,
-                "median_decision_latency_ms": 220.0,
-                "cached": False,
-            }
-        ]
-    )
+    table = compare_strategies.render_markdown_table([{
+        "version": "1.0",
+        "strategy": "decision",
+        "decision_backend": "gemini",
+        "total_samples": 1,
+        "algorithmic_pass_rate": 1.0,
+        "judge_pass_rate": 1.0,
+        "combined_pass_rate": 1.0,
+        "median_input_tokens": 1700.0,
+        "median_output_tokens": 800.0,
+        "median_duration_seconds": 8.5,
+        "median_decision_latency_ms": 220.0,
+        "cached": False,
+    }])
     assert "| `decision` | `1.0` | `gemini` |" in table
 
 
@@ -158,6 +152,7 @@ def test_express_fallback_includes_original_user_request(monkeypatch: Any) -> No
     captured_messages: list[Any] = []
 
     class _FakeModel:
+
         async def generate(self, messages: list[Any]) -> Any:
             captured_messages.extend(messages)
             return SimpleNamespace(completion="")
