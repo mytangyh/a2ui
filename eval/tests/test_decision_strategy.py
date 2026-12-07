@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+from typing import Any
 
 from a2ui_eval.runner import SUPPORTED_STRATEGIES, validate_strategy
 from a2ui_eval.strategies import STRATEGY_OPTION_KEYS, get_solver
@@ -52,27 +53,29 @@ def test_tasks_accept_decision_backend_on_v1_0_and_v0_9_1() -> None:
 
 def test_report_evals_strategy_summary_and_compare_table() -> None:
     fake_log = {
-        "samples": [{
-            "scores": {
-                "a2ui_scorer": {"value": 1.0},
-                "measured_model_graded_qa": {"value": "C"},
-            },
-            "metadata": {
-                "decision_backend": "gemini",
-                "decision_backend_kind": "gemini",
-                "decision_model_id": "gemini-decision-1",
-                "decision_latency_ms": 220.0,
-                "decision_round_trips": 2,
-                "decision_fallback": False,
-            },
-            "model_usage": {
-                "google/gemini-3.6-flash": {
-                    "input_tokens": 1700,
-                    "output_tokens": 800,
-                }
-            },
-            "total_time": 8.5,
-        }]
+        "samples": [
+            {
+                "scores": {
+                    "a2ui_scorer": {"value": 1.0},
+                    "measured_model_graded_qa": {"value": "C"},
+                },
+                "metadata": {
+                    "decision_backend": "gemini",
+                    "decision_backend_kind": "gemini",
+                    "decision_model_id": "gemini-decision-1",
+                    "decision_latency_ms": 220.0,
+                    "decision_round_trips": 2,
+                    "decision_fallback": False,
+                },
+                "model_usage": {
+                    "google/gemini-3.6-flash": {
+                        "input_tokens": 1700,
+                        "output_tokens": 800,
+                    }
+                },
+                "total_time": 8.5,
+            }
+        ]
     }
     summary = report_evals.strategy_summary(fake_log)
     assert summary["algorithmic_pass_rate"] == 1.0
@@ -86,20 +89,24 @@ def test_report_evals_strategy_summary_and_compare_table() -> None:
         ]
     }
     assert report_evals.strategy_summary(fallback_log)["fallback_rate"] == 0.5
-    table = compare_strategies.render_markdown_table([{
-        "version": "1.0",
-        "strategy": "decision",
-        "decision_backend": "gemini",
-        "total_samples": 1,
-        "algorithmic_pass_rate": 1.0,
-        "judge_pass_rate": 1.0,
-        "combined_pass_rate": 1.0,
-        "median_input_tokens": 1700.0,
-        "median_output_tokens": 800.0,
-        "median_duration_seconds": 8.5,
-        "median_decision_latency_ms": 220.0,
-        "cached": False,
-    }])
+    table = compare_strategies.render_markdown_table(
+        [
+            {
+                "version": "1.0",
+                "strategy": "decision",
+                "decision_backend": "gemini",
+                "total_samples": 1,
+                "algorithmic_pass_rate": 1.0,
+                "judge_pass_rate": 1.0,
+                "combined_pass_rate": 1.0,
+                "median_input_tokens": 1700.0,
+                "median_output_tokens": 800.0,
+                "median_duration_seconds": 8.5,
+                "median_decision_latency_ms": 220.0,
+                "cached": False,
+            }
+        ]
+    )
     assert "| `decision` | `1.0` | `gemini` |" in table
 
 
@@ -138,3 +145,43 @@ def test_decision_fallback_prefix_detection_and_degraded_metadata() -> None:
     assert summary["fallback_rate"] == 0.5
     assert "fallback_full_catalog".startswith("fallback")
     assert "fallback_pruned_catalog".startswith("fallback")
+
+
+def test_express_fallback_includes_original_user_request(monkeypatch: Any) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from a2ui.core.basic_catalog import BasicCatalog
+    from a2ui.experimental.decision.format import DecisionBlock
+    from a2ui_eval.strategies import decision as decision_mod
+
+    captured_messages: list[Any] = []
+
+    class _FakeModel:
+        async def generate(self, messages: list[Any]) -> Any:
+            captured_messages.extend(messages)
+            return SimpleNamespace(completion="")
+
+    monkeypatch.setattr(decision_mod, "get_model", lambda: _FakeModel())
+    fake_state = SimpleNamespace(
+        input_text="Build a flight booker with departure DateTimeInput and seat picker",
+        metadata={"allowed_surface_ids": ["main"]},
+    )
+    basic = BasicCatalog("v1.0")
+    fallback = decision_mod._make_express_fallback(fake_state, [basic])  # type: ignore[arg-type]
+    block = DecisionBlock(
+        surface_id="main",
+        intent="Book a flight",
+        payload={"origin": "SFO"},
+    )
+    asyncio.run(fallback(block, [basic]))
+    assert len(captured_messages) == 2
+    sys_content = str(captured_messages[0].content)
+    user_content = str(captured_messages[1].content)
+    assert "main" in sys_content
+    assert (
+        "Build a flight booker with departure DateTimeInput and seat picker"
+        in user_content
+    )
+    assert "Book a flight" in user_content
+    assert '"origin": "SFO"' in user_content

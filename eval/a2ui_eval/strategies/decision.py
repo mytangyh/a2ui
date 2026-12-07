@@ -94,11 +94,18 @@ def _make_express_fallback(
     ) -> list[AgentToRendererMessage]:
         cats = list(active_catalogs) if active_catalogs else list(default_catalogs)
         fmt = ExpressFormat(cats)
-        sys_prompt = fmt.prompt_generator.generate()
-        user_msg = (
+        sys_prompt = assemble_system_prompt(
+            state, fmt.prompt_generator.generate(), "express"
+        )
+        original_request = (getattr(state, "input_text", "") or "").strip()
+        sections: list[str] = []
+        if original_request:
+            sections.append(f"Original user request:\n{original_request}")
+        sections.append(
             f"Render surface '{block.surface_id}' for intent: {block.intent}.\n"
             f"Data payload:\n{json.dumps(dict(block.payload), indent=2)}"
         )
+        user_msg = "\n\n".join(sections)
         model = get_model()
         out = await model.generate(
             [ChatMessageSystem(content=sys_prompt), ChatMessageUser(content=user_msg)]
@@ -147,6 +154,7 @@ async def _synthesize_completion(
     allowed_surface_ids: list[str],
     options: Any,
     renderer_state: RendererState | None,
+    fallback_fn: Any = None,
 ) -> _CompileResult:
     """Compiles `<a2ui>` decision blocks in `completion` and validates output."""
     surface_id = _find_surface_id(completion, allowed_surface_ids)
@@ -155,9 +163,14 @@ async def _synthesize_completion(
     orig_synthesize = format_obj.synthesizer.synthesize
 
     async def tracked_synthesize(
-        block: DecisionBlock, *, renderer_state: RendererState | None = None
+        block: DecisionBlock,
+        *,
+        renderer_state: RendererState | None = None,
+        fallback_fn: Any = None,
     ) -> SynthesisResult:
-        res = await orig_synthesize(block, renderer_state=renderer_state)
+        res = await orig_synthesize(
+            block, renderer_state=renderer_state, fallback_fn=fallback_fn
+        )
         results.append(res)
         return res
 
@@ -165,7 +178,7 @@ async def _synthesize_completion(
     format_obj.synthesizer.synthesize = tracked_synthesize  # type: ignore[method-assign]
     try:
         parts = await parser.parse_response_async(
-            completion, renderer_state=renderer_state
+            completion, renderer_state=renderer_state, fallback_fn=fallback_fn
         )
     except (DecisionModelError, Exception) as exc:  # pylint: disable=broad-exception-caught
         return _CompileResult(error=str(exc))
@@ -274,8 +287,8 @@ def compile_decision_payload(
                 enable_direct_catalog_binding=True,
                 fallback_to_express=True,
             ),
-            fallback_fn=_make_express_fallback(state, catalogs),
         )
+        turn_fallback = _make_express_fallback(state, catalogs)
 
         async def attempt(completion: str) -> _CompileResult:
             return await _synthesize_completion(
@@ -289,6 +302,7 @@ def compile_decision_payload(
                 allowed_surface_ids=allowed_surface_ids,
                 options=options,
                 renderer_state=renderer_state,
+                fallback_fn=turn_fallback,
             )
 
         try:
