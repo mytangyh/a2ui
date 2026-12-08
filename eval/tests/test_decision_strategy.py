@@ -20,8 +20,12 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from inspect_ai.dataset import MemoryDataset, Sample
+import pytest
+
 from a2ui_eval.runner import SUPPORTED_STRATEGIES, validate_strategy
 from a2ui_eval.strategies import STRATEGY_OPTION_KEYS, get_solver
+import main as eval_main
 import tasks
 
 BIN_DIR = Path(__file__).resolve().parents[1] / "bin"
@@ -34,19 +38,30 @@ import report_evals  # noqa: E402
 
 def test_decision_strategy_registered_and_valid() -> None:
     assert "decision" in SUPPORTED_STRATEGIES
-    assert "decision_backend" in STRATEGY_OPTION_KEYS
+    assert "strategy_options" in STRATEGY_OPTION_KEYS
     validate_strategy("decision")
-    solvers = get_solver("decision", "1.0", decision_backend="mock")
+    solvers = get_solver(
+        "decision", "1.0", strategy_options={"decision_backend": "mock"}
+    )
     assert len(solvers) == 3
 
 
-def test_tasks_accept_decision_backend_on_v1_0_and_v0_9_1() -> None:
+def test_tasks_accept_strategy_options_on_v1_0_and_v0_9_1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        tasks,
+        "load_a2ui_dataset",
+        lambda **_: MemoryDataset(samples=[Sample(input="test", target="test")]),
+    )
     t1 = tasks.a2ui_v1_0_eval(
-        strategy="decision", dataset="decision_v1_0", decision_backend="mock"
+        strategy="decision",
+        dataset="decision_v1_0",
+        strategy_options={"decision_backend": "mock"},
     )
     assert t1 is not None
     t09 = tasks.a2ui_v0_9_1_eval(
-        strategy="express", dataset="core_v0_9_1", decision_backend=None
+        strategy="express", dataset="core_v0_9_1", strategy_options=None
     )
     assert t09 is not None
 
@@ -180,3 +195,315 @@ def test_express_fallback_includes_original_user_request(monkeypatch: Any) -> No
     )
     assert "Book a flight" in user_content
     assert '"origin": "SFO"' in user_content
+
+
+def test_measured_generate_omits_cache_when_none_and_forwards_when_set() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from a2ui_eval.shared.utils import measured_generate
+
+    seen_kwargs: list[dict[str, Any]] = []
+
+    async def fake_generate(state: Any, **kwargs: Any) -> Any:
+        seen_kwargs.append(kwargs)
+        return state
+
+    state = SimpleNamespace(model="mock/model", metadata={}, output=None)
+    asyncio.run(measured_generate()(state, fake_generate))  # type: ignore[arg-type]
+    asyncio.run(measured_generate(cache=True)(state, fake_generate))  # type: ignore[arg-type]
+
+    assert seen_kwargs == [{}, {"cache": True}]
+
+
+def test_express_fallback_accumulates_usage_and_forwards_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from a2ui.core.basic_catalog import BasicCatalog
+    from a2ui.experimental.decision.format import DecisionBlock
+    from a2ui_eval.shared import utils as utils_mod
+    from a2ui_eval.strategies import decision as decision_mod
+
+    usage_state = {
+        "input": 100,
+        "output": 40,
+        "cache_read": 10,
+        "cache_write": 0,
+        "reasoning": 5,
+    }
+    captured_cache: list[Any] = []
+
+    def fake_sample_usage() -> dict[str, Any]:
+        return {
+            "mock/model": SimpleNamespace(
+                input_tokens=usage_state["input"],
+                output_tokens=usage_state["output"],
+                input_tokens_cache_read=usage_state["cache_read"],
+                input_tokens_cache_write=usage_state["cache_write"],
+                reasoning_tokens=usage_state["reasoning"],
+            )
+        }
+
+    class _FakeModel:
+
+        async def generate(self, messages: list[Any], **kwargs: Any) -> Any:
+            del messages
+            captured_cache.append(kwargs.get("cache"))
+            usage_state["input"] += 250
+            usage_state["output"] += 80
+            usage_state["cache_read"] += 20
+            usage_state["reasoning"] += 15
+            return SimpleNamespace(completion="", time=1.25)
+
+    monkeypatch.setattr(utils_mod, "sample_model_usage", fake_sample_usage)
+    monkeypatch.setattr(decision_mod, "get_model", lambda: _FakeModel())
+
+    fake_state = SimpleNamespace(
+        model="mock/model",
+        input_text="Render a dashboard",
+        metadata={
+            "allowed_surface_ids": ["main"],
+            "inference_input_tokens": 110,
+            "inference_output_tokens": 40,
+            "inference_cached_tokens": 10,
+            "inference_reasoning_tokens": 5,
+            "inference_duration_seconds": 0.5,
+        },
+    )
+    basic = BasicCatalog("v1.0")
+    fallback = decision_mod._make_express_fallback(
+        fake_state, [basic], cache=True  # type: ignore[arg-type]
+    )
+    block = DecisionBlock(surface_id="main", intent="Dashboard", payload={"a": 1})
+    asyncio.run(fallback(block, [basic]))
+
+    assert captured_cache == [True]
+    assert fake_state.metadata["inference_input_tokens"] == 380
+    assert fake_state.metadata["inference_output_tokens"] == 120
+    assert fake_state.metadata["inference_cached_tokens"] == 30
+    assert fake_state.metadata["inference_reasoning_tokens"] == 20
+    assert fake_state.metadata["inference_duration_seconds"] == pytest.approx(1.75)
+
+
+def test_synthesize_completion_propagates_decision_model_error_and_records_metadata() -> (
+    None
+):
+    import asyncio
+    from types import SimpleNamespace
+
+    from a2ui.agent import A2uiCompilationParseError
+    from a2ui.experimental.decision import DecisionModelError
+    from a2ui.experimental.decision.format import SynthesisResult
+    from a2ui_eval.strategies import decision as decision_mod
+
+    class _FakeParser:
+
+        def __init__(self, exc: Exception) -> None:
+            self._exc = exc
+
+        async def parse_response_async(self, *args: Any, **kwargs: Any) -> Any:
+            del args, kwargs
+            await self._synth_ref.synthesize(None)
+            raise self._exc
+
+    class _FakeSynthesizer:
+
+        async def synthesize(self, *args: Any, **kwargs: Any) -> SynthesisResult:
+            del args, kwargs
+            return SynthesisResult(
+                messages=(),
+                tier="template",
+                template_id="status_card",
+                decision_calls=1,
+                decision_latency_ms=42.5,
+            )
+
+    class _FakeFormat:
+
+        def __init__(self, exc: Exception) -> None:
+            self.synthesizer = _FakeSynthesizer()
+            self._parser = _FakeParser(exc)
+            self._parser._synth_ref = self.synthesizer  # type: ignore[attr-defined]
+
+        def create_parser(self) -> _FakeParser:
+            return self._parser
+
+    # 1. DecisionModelError must propagate while still recording metadata.
+    state_err = SimpleNamespace(metadata={})
+    with pytest.raises(DecisionModelError, match="HTTP 503"):
+        asyncio.run(
+            decision_mod._synthesize_completion(
+                state_err,  # type: ignore[arg-type]
+                "<a2ui>{}</a2ui>",
+                format_obj=_FakeFormat(DecisionModelError("HTTP 503")),  # type: ignore[arg-type]
+                backend_kind="gemini",
+                model_id="gemini-decision-1",
+                version="1.0",
+                resolved_catalog_path="",
+                allowed_surface_ids=["main"],
+                options=None,
+                renderer_state=None,
+            )
+        )
+    assert state_err.metadata["decision_backend"] == "gemini"
+    assert state_err.metadata["decision_model_id"] == "gemini-decision-1"
+    assert state_err.metadata["decision_calls"] == 1
+    assert state_err.metadata["decision_latency_ms"] == 42.5
+    assert state_err.metadata["decision_tier"] == "template"
+    assert state_err.metadata["decision_template_id"] == "status_card"
+
+    # 2. A2uiError (parse/validation error) returns a retryable _CompileResult.
+    state_parse = SimpleNamespace(metadata={})
+    res = asyncio.run(
+        decision_mod._synthesize_completion(
+            state_parse,  # type: ignore[arg-type]
+            "<a2ui>{bad}</a2ui>",
+            format_obj=_FakeFormat(A2uiCompilationParseError("bad json", "{bad}")),  # type: ignore[arg-type]
+            backend_kind="gemini",
+            model_id="gemini-decision-1",
+            version="1.0",
+            resolved_catalog_path="",
+            allowed_surface_ids=["main"],
+            options=None,
+            renderer_state=None,
+        )
+    )
+    assert not res.ok
+    assert "bad json" in (res.error or "")
+    assert state_parse.metadata["decision_backend"] == "gemini"
+
+
+def test_compile_decision_payload_recreates_state_and_format_per_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from inspect_ai.model import (
+        ChatCompletionChoice,
+        ChatMessageAssistant,
+        ModelName,
+        ModelOutput,
+    )
+    from inspect_ai.solver import TaskState
+
+    from a2ui_eval.strategies import decision as decision_mod
+
+    seen_format_ids: list[int] = []
+    seen_renderer_ids: list[int] = []
+    attempt_count = 0
+
+    class _FakeDecisionFormat:
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            del args, kwargs
+
+    async def fake_synthesize(
+        state: TaskState,
+        completion: str,
+        *,
+        format_obj: Any,
+        renderer_state: Any,
+        **kwargs: Any,
+    ) -> Any:
+        del state, completion, kwargs
+        nonlocal attempt_count
+        attempt_count += 1
+        seen_format_ids.append(id(format_obj))
+        seen_renderer_ids.append(id(renderer_state))
+        if attempt_count == 1:
+            return decision_mod._CompileResult(error="first attempt failed")
+        return decision_mod._CompileResult(
+            formatted="<a2ui-json>[]</a2ui-json>", compiled_jsons=[]
+        )
+
+    async def fake_generate(state: TaskState, **kwargs: Any) -> TaskState:
+        del kwargs
+        state.output = ModelOutput(
+            model="mock/model",
+            choices=[
+                ChatCompletionChoice(
+                    message=ChatMessageAssistant(content="<a2ui>{}</a2ui>")
+                )
+            ],
+        )
+        return state
+
+    monkeypatch.setattr(decision_mod, "DecisionFormat", _FakeDecisionFormat)
+    monkeypatch.setattr(decision_mod, "_synthesize_completion", fake_synthesize)
+    monkeypatch.setattr(
+        decision_mod, "create_decision_model", lambda _: SimpleNamespace(model="mock")
+    )
+    monkeypatch.setattr(
+        decision_mod,
+        "_seed_renderer_state",
+        lambda catalogs, initial_state: object(),
+    )
+
+    state = TaskState(
+        model=ModelName("mock/model"),
+        sample_id=1,
+        epoch=1,
+        input="Show card",
+        messages=[],
+        metadata={
+            "catalog": "catalogs/basic/v1/catalog.json",
+            "initial_state": [{"createSurface": {"surfaceId": "main"}}],
+        },
+        output=ModelOutput(
+            model="mock/model",
+            choices=[
+                ChatCompletionChoice(
+                    message=ChatMessageAssistant(content="<a2ui>{}</a2ui>")
+                )
+            ],
+        ),
+    )
+
+    solver = decision_mod.compile_decision_payload(
+        "1.0", decision_backend="mock", max_validation_retries=1
+    )
+    asyncio.run(solver(state, fake_generate))
+
+    assert attempt_count == 2
+    assert seen_format_ids[0] != seen_format_ids[1]
+    assert seen_renderer_ids[0] != seen_renderer_ids[1]
+
+
+def test_generate_markdown_summary_renders_decision_path_and_latency_columns() -> None:
+    log_data = {
+        "eval": {
+            "task": "a2ui_v1_0_eval",
+            "model": "google/gemini-3.6-flash",
+            "metadata": {"version": "1.0", "strategy": "decision"},
+        },
+        "samples": [{
+            "id": "hostHealth",
+            "metadata": {
+                "name": "hostHealth",
+                "decision_backend": "gemini",
+                "decision_tier": "template",
+                "decision_template_id": "status_card",
+                "decision_latency_ms": 125.4,
+            },
+            "scores": {
+                "a2ui_scorer": {"value": 1.0},
+                "measured_model_graded_qa": {"value": "C"},
+            },
+        }],
+    }
+    markdown = report_evals.generate_markdown_summary(log_data, 100.0, 90.0)
+    assert "| Path | Decision ms | Status |" in markdown
+    assert "| template · status_card | 125.4ms | PASS |" in markdown
+
+
+def test_parse_strategy_options_cli_helper() -> None:
+    assert eval_main.parse_strategy_options(
+        ["decision_backend=gemini", "foo=bar=baz"]
+    ) == {"decision_backend": "gemini", "foo": "bar=baz"}
+    assert eval_main.parse_strategy_options(None) == {}
+    with pytest.raises(ValueError, match="expected 'key=value'"):
+        eval_main.parse_strategy_options(["missing_equals"])

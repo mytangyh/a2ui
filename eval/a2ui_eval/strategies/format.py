@@ -339,7 +339,7 @@ def format_solver(
     version: str,
     *,
     max_validation_retries: int = 0,
-    cache: bool | CachePolicy = False,
+    cache: bool | CachePolicy | None = None,
 ) -> list[Solver]:
     """Assembles the solver chain for the specified evaluation strategy.
 

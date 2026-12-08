@@ -18,7 +18,8 @@ from __future__ import annotations
 
 # pylint: disable=duplicate-code
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from google import genai
 from google.genai import errors
@@ -152,7 +153,7 @@ def build_task(
     no_judge: bool = False,
     max_validation_retries: int = 0,
     subagent_format: str = "direct_json",
-    decision_backend: str | None = None,
+    strategy_options: Mapping[str, Any] | None = None,
     cache_generations: bool = False,
 ) -> Task:
     """Builds the evaluation task for one protocol version.
@@ -167,8 +168,8 @@ def build_task(
         no_judge: Skip the LLM judge and grade on Stage 1 and 2 only.
         max_validation_retries: Validation self-retries per sample (Pass@K).
         subagent_format: Inference format of the `subagent_tool` specialist.
-        decision_backend: Short name of the decision backend
-            ('mock', 'jev', 'gemini', 'systemone', 'step0').
+        strategy_options: Optional mapping of strategy-specific configuration
+            forwarded to `get_solver`.
         cache_generations: Whether to cache LLM generations across runs.
     """
     _check_task_inputs(active_version, dataset)
@@ -197,7 +198,7 @@ def build_task(
             version=active_version,
             max_validation_retries=max_validation_retries,
             subagent_format=subagent_format,
-            decision_backend=decision_backend,
+            strategy_options=strategy_options,
             cache_generations=cache_generations,
         ),
         scorer=[
@@ -215,7 +216,7 @@ def build_task(
             "max_validation_retries": max_validation_retries,
             "no_judge": no_judge,
             "tags": tags,
-            "decision_backend": decision_backend,
+            "strategy_options": dict(strategy_options) if strategy_options else None,
             "cache_generations": cache_generations,
         },
     )
@@ -231,7 +232,7 @@ def a2ui_v0_9_1_eval(
     no_judge: bool = False,
     max_validation_retries: int = 0,
     subagent_format: str = "direct_json",
-    decision_backend: str | None = None,
+    strategy_options: Mapping[str, Any] | None = None,
     cache_generations: bool = False,
 ) -> Task:
     """Evaluation task for A2UI v0.9.1 protocol generation.
@@ -245,8 +246,8 @@ def a2ui_v0_9_1_eval(
         no_judge: Skip the LLM judge and grade on Stage 1 and 2 only.
         max_validation_retries: Validation self-retries per sample (Pass@K).
         subagent_format: Inference format of the `subagent_tool` specialist.
-        decision_backend: Short name of the decision backend
-            ('mock', 'jev', 'gemini', 'systemone', 'step0').
+        strategy_options: Optional mapping of strategy-specific configuration
+            forwarded to `get_solver`.
         cache_generations: Whether to cache LLM generations across runs.
 
     Returns:
@@ -264,7 +265,7 @@ def a2ui_v0_9_1_eval(
         no_judge=no_judge,
         max_validation_retries=max_validation_retries,
         subagent_format=subagent_format,
-        decision_backend=decision_backend,
+        strategy_options=strategy_options,
         cache_generations=cache_generations,
     )
 
@@ -279,7 +280,7 @@ def a2ui_v1_0_eval(
     no_judge: bool = False,
     max_validation_retries: int = 0,
     subagent_format: str = "direct_json",
-    decision_backend: str | None = None,
+    strategy_options: Mapping[str, Any] | None = None,
     cache_generations: bool = False,
 ) -> Task:
     """Evaluation task for A2UI v1.0 protocol generation.
@@ -293,8 +294,8 @@ def a2ui_v1_0_eval(
         no_judge: Skip the LLM judge and grade on Stage 1 and 2 only.
         max_validation_retries: Validation self-retries per sample (Pass@K).
         subagent_format: Inference format of the `subagent_tool` specialist.
-        decision_backend: Short name of the decision backend
-            ('mock', 'jev', 'gemini', 'systemone', 'step0').
+        strategy_options: Optional mapping of strategy-specific configuration
+            forwarded to `get_solver`.
         cache_generations: Whether to cache LLM generations across runs.
 
     Returns:
@@ -312,6 +313,6 @@ def a2ui_v1_0_eval(
         no_judge=no_judge,
         max_validation_retries=max_validation_retries,
         subagent_format=subagent_format,
-        decision_backend=decision_backend,
+        strategy_options=strategy_options,
         cache_generations=cache_generations,
     )

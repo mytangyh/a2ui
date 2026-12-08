@@ -25,13 +25,6 @@ from typing import Any
 from inspect_ai import Task, eval_set
 from inspect_ai.dataset import MemoryDataset
 
-DECISION_BACKEND_NAMES: tuple[str, ...] = (
-    "mock",
-    "jev",
-    "gemini",
-    "systemone",
-    "step0",
-)
 from a2ui_eval.runner import (
     DEFAULT_STRATEGIES,
     normalize_protocol_version,
@@ -245,6 +238,20 @@ def _split_strategy_args(raw: list[str]) -> list[str]:
     return selected
 
 
+def parse_strategy_options(raw: list[str] | None) -> dict[str, str]:
+    """Parses repeated `--strategy-option key=value` CLI arguments."""
+    options: dict[str, str] = {}
+    for item in raw or ():
+        key, sep, value = item.partition("=")
+        key = key.strip()
+        if not sep or not key:
+            raise ValueError(
+                f"Invalid --strategy-option '{item}': expected 'key=value'."
+            )
+        options[key] = value.strip()
+    return options
+
+
 def parse_strategies(raw: list[str] | None) -> list[str]:
     """Returns the strategies to run.
 
@@ -389,12 +396,13 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--decision-backend",
-        choices=list(DECISION_BACKEND_NAMES),
-        default=None,
+        "--strategy-option",
+        dest="strategy_options",
+        action="append",
+        metavar="KEY=VALUE",
         help=(
-            "Decision backend to use for the decision strategy ('mock',"
-            " 'jev', 'gemini', 'systemone', 'step0')."
+            "Strategy-specific option as key=value (repeatable, e.g."
+            " '--strategy-option decision_backend=gemini')."
         ),
     )
     parser.add_argument(
@@ -553,8 +561,9 @@ def _build_single_task(
         task_kwargs["max_validation_retries"] = args.max_validation_retries
     if args.subagent_format != "direct_json":
         task_kwargs["subagent_format"] = args.subagent_format
-    if args.decision_backend:
-        task_kwargs["decision_backend"] = args.decision_backend
+    strategy_options = parse_strategy_options(args.strategy_options)
+    if strategy_options:
+        task_kwargs["strategy_options"] = strategy_options
     if args.cache_generations:
         task_kwargs["cache_generations"] = True
 

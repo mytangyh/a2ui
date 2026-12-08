@@ -16,12 +16,19 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from inspect_ai.solver import Solver
 
 from ..runner import validate_strategy
-from .decision import decision_solver
+from .decision import (
+    decision_group_variant,
+    decision_sample_columns,
+    decision_solver,
+    decision_summarize_samples,
+)
 from .format import (
     compile_format_payload,
     format_solver,
@@ -40,9 +47,78 @@ from .subagent_tool import (
 STRATEGY_OPTION_KEYS: tuple[str, ...] = (
     "max_validation_retries",
     "subagent_format",
-    "decision_backend",
     "cache_generations",
+    "strategy_options",
 )
+
+SampleColumn = tuple[str, Callable[[Mapping[str, Any]], str]]
+
+
+@dataclass(frozen=True)
+class StrategyReportHooks:
+    """Optional strategy-specific hooks for eval summary and comparison reports."""
+
+    summarize_samples: (
+        Callable[[Sequence[Mapping[str, Any]]], dict[str, Any]] | None
+    ) = None
+    group_variant: Callable[[Sequence[Mapping[str, Any]]], str | None] | None = None
+    sample_columns: (
+        Callable[[Sequence[Mapping[str, Any]]], Sequence[SampleColumn]] | None
+    ) = None
+
+
+STRATEGY_REPORT_HOOKS: dict[str, StrategyReportHooks] = {
+    "decision": StrategyReportHooks(
+        summarize_samples=decision_summarize_samples,
+        group_variant=decision_group_variant,
+        sample_columns=decision_sample_columns,
+    ),
+}
+
+
+def _matching_report_hooks(strategy: str | None) -> Sequence[StrategyReportHooks]:
+    """Returns the report hooks applicable to `strategy` (or all hooks if unset)."""
+    if strategy is not None:
+        hook = STRATEGY_REPORT_HOOKS.get(strategy)
+        return (hook,) if hook is not None else ()
+    return tuple(STRATEGY_REPORT_HOOKS.values())
+
+
+def collect_strategy_summary(
+    samples: Sequence[Mapping[str, Any]],
+    strategy: str | None = None,
+) -> dict[str, Any]:
+    """Collects strategy-specific aggregate summary fields for `samples`."""
+    merged: dict[str, Any] = {}
+    for hook in _matching_report_hooks(strategy):
+        if hook.summarize_samples is not None:
+            merged.update(hook.summarize_samples(samples))
+    return merged
+
+
+def collect_sample_columns(
+    samples: Sequence[Mapping[str, Any]],
+    strategy: str | None = None,
+) -> list[SampleColumn]:
+    """Collects extra markdown summary columns contributed by strategy hooks."""
+    columns: list[SampleColumn] = []
+    for hook in _matching_report_hooks(strategy):
+        if hook.sample_columns is not None:
+            columns.extend(hook.sample_columns(samples))
+    return columns
+
+
+def collect_group_variant(
+    samples: Sequence[Mapping[str, Any]],
+    strategy: str | None = None,
+) -> str | None:
+    """Returns an optional strategy-defined grouping variant label for `samples`."""
+    for hook in _matching_report_hooks(strategy):
+        if hook.group_variant is not None:
+            variant = hook.group_variant(samples)
+            if variant:
+                return variant
+    return None
 
 
 def _format_strategy(format_name: str) -> Callable[..., list[Solver]]:
@@ -54,7 +130,7 @@ def _format_strategy(format_name: str) -> Callable[..., list[Solver]]:
             format_name,
             version,
             max_validation_retries=options.get("max_validation_retries", 0),
-            cache=options.get("cache_generations", False),
+            cache=options.get("cache_generations") or None,
         )
 
     return build
@@ -80,11 +156,12 @@ def _skill_mode(version: str, **options: Any) -> list[Solver]:
 
 def _decision_strategy(version: str, **options: Any) -> list[Solver]:
     """Constructs the decision strategy solver chain."""
+    strategy_options = options.get("strategy_options") or {}
     return decision_solver(
         version,
-        decision_backend=options.get("decision_backend"),
+        decision_backend=strategy_options.get("decision_backend"),
         max_validation_retries=options.get("max_validation_retries", 0),
-        cache=options.get("cache_generations", False),
+        cache=options.get("cache_generations") or None,
     )
 
 
@@ -126,7 +203,13 @@ __all__ = [
     "PAYLOAD_STORE_KEY",
     "STRATEGIES",
     "STRATEGY_OPTION_KEYS",
+    "STRATEGY_REPORT_HOOKS",
+    "SampleColumn",
+    "StrategyReportHooks",
     "a2ui_specialist",
+    "collect_group_variant",
+    "collect_sample_columns",
+    "collect_strategy_summary",
     "compile_format_payload",
     "extract_subagent_payload",
     "format_solver",

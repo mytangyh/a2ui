@@ -18,10 +18,20 @@
 import argparse
 import json
 import os
+from pathlib import Path
 import statistics
 import subprocess
 import sys
 from typing import Any
+
+EVAL_DIR = Path(__file__).resolve().parents[1]
+if str(EVAL_DIR) not in sys.path:
+    sys.path.insert(0, str(EVAL_DIR))
+
+from a2ui_eval.strategies import (  # noqa: E402
+    collect_sample_columns,
+    collect_strategy_summary,
+)
 
 A2UI_SCORER = "a2ui_scorer"
 JUDGE_SCORER = "measured_model_graded_qa"
@@ -217,15 +227,6 @@ def _numeric_metadata_values(samples: list[dict[str, Any]], key: str) -> list[fl
     return values
 
 
-def _first_string_metadata(samples: list[dict[str, Any]], key: str) -> str | None:
-    """Returns the first non-empty string value for metadata `key`, if any."""
-    for sample in samples:
-        raw = (sample.get("metadata") or {}).get(key)
-        if raw:
-            return str(raw)
-    return None
-
-
 def _median_unless_cached(values: list[float], cached: bool) -> float | None:
     """Returns `statistics.median(values)` when non-empty and not `cached`."""
     if not values or cached:
@@ -243,24 +244,8 @@ def _empty_strategy_summary() -> dict[str, Any]:
         "median_input_tokens": None,
         "median_output_tokens": None,
         "median_duration_seconds": None,
-        "median_decision_latency_ms": None,
-        "round_trips_per_surface": None,
-        "fallback_rate": 0.0,
-        "decision_backend": None,
-        "decision_backend_kind": None,
-        "decision_model_id": None,
         "cached": False,
     }
-
-
-def _count_fallbacks(samples: list[dict[str, Any]]) -> int:
-    """Counts samples whose metadata records a decision fallback."""
-    count = 0
-    for sample in samples:
-        meta = sample.get("metadata") or {}
-        if meta.get("decision_fallback") or meta.get("decision_fallback_source"):
-            count += 1
-    return count
 
 
 def strategy_summary(log_data: dict[str, Any]) -> dict[str, Any]:
@@ -270,13 +255,15 @@ def strategy_summary(log_data: dict[str, Any]) -> dict[str, Any]:
         log_data: Parsed Inspect AI evaluation log dictionary.
 
     Returns:
-        Dictionary of pass rates, median token counts, latencies, and decision metadata.
+        Dictionary of pass rates, median token counts, latencies, and any
+        strategy-contributed summary fields.
     """
     samples = log_data.get("samples") or []
     total = len(samples)
     if not total:
         return _empty_strategy_summary()
 
+    labels = extract_run_labels(log_data)
     a2ui_pass_cnt = sum(1 for s in samples if a2ui_scorer_passed(s))
     judge_pass_cnt = sum(1 for s in samples if judge_grade(s) == "C")
     both_pass_cnt = sum(1 for s in samples if sample_passed(s))
@@ -284,14 +271,9 @@ def strategy_summary(log_data: dict[str, Any]) -> dict[str, Any]:
     inputs = _numeric_metadata_values(samples, "inference_input_tokens")
     outputs = _numeric_metadata_values(samples, "inference_output_tokens")
     durations = _numeric_metadata_values(samples, "inference_duration_seconds")
-    decision_lats = _numeric_metadata_values(samples, "decision_latency_ms")
-    decision_calls = _numeric_metadata_values(samples, "decision_calls")
-    backend = _first_string_metadata(samples, "decision_backend")
-    backend_kind = _first_string_metadata(samples, "decision_backend_kind") or backend
-    model_id = _first_string_metadata(samples, "decision_model_id")
     cached = bool(inputs and all(tok == 0.0 for tok in inputs))
 
-    return {
+    summary: dict[str, Any] = {
         "total_samples": total,
         "algorithmic_pass_rate": a2ui_pass_cnt / total,
         "judge_pass_rate": judge_pass_cnt / total,
@@ -299,18 +281,10 @@ def strategy_summary(log_data: dict[str, Any]) -> dict[str, Any]:
         "median_input_tokens": _median_unless_cached(inputs, cached),
         "median_output_tokens": _median_unless_cached(outputs, cached),
         "median_duration_seconds": _median_unless_cached(durations, cached),
-        "median_decision_latency_ms": (
-            statistics.median(decision_lats) if decision_lats else None
-        ),
-        "round_trips_per_surface": (
-            statistics.mean(decision_calls) if decision_calls else None
-        ),
-        "fallback_rate": _count_fallbacks(samples) / total,
-        "decision_backend": backend,
-        "decision_backend_kind": backend_kind,
-        "decision_model_id": model_id,
         "cached": cached,
     }
+    summary.update(collect_strategy_summary(samples, strategy=labels.get("strategy")))
+    return summary
 
 
 def generate_markdown_summary(
@@ -381,24 +355,20 @@ def generate_markdown_summary(
             )
         lines.append("")
 
-    has_decision = any(
-        s.get("metadata", {}).get("decision_stage")
-        or s.get("metadata", {}).get("decision_archetype")
-        for s in samples
-    )
+    extra_columns = collect_sample_columns(samples, strategy=labels.get("strategy"))
 
     lines.append("#### Sample Results")
-    if has_decision:
-        lines.append(
-            "| Sample / Task | Algorithmic | Judging | Inference Time | Path |"
-            " Decision ms | Status |"
-        )
-        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: |")
-    else:
-        lines.append(
-            "| Sample / Task | Algorithmic | Judging | Inference Time | Status |"
-        )
-        lines.append("| :--- | :---: | :---: | :---: | :---: |")
+    headers = [
+        "Sample / Task",
+        "Algorithmic",
+        "Judging",
+        "Inference Time",
+        *(header for header, _ in extra_columns),
+        "Status",
+    ]
+    alignments = [":---", *(":---:" for _ in headers[1:])]
+    lines.append("| " + " | ".join(headers) + " |")
+    lines.append("| " + " | ".join(alignments) + " |")
 
     failures = []
 
@@ -421,22 +391,15 @@ def generate_markdown_summary(
         passed_sample = sample_passed(sample)
         sample_status_str = "PASS" if passed_sample else "FAIL"
 
-        if has_decision:
-            meta = sample.get("metadata", {}) or {}
-            stage = meta.get("decision_stage") or "-"
-            arch = meta.get("decision_archetype") or "-"
-            path_str = f"{stage} · {arch}"
-            dec_ms = meta.get("decision_latency_ms")
-            dec_ms_str = f"{float(dec_ms):.1f}ms" if dec_ms is not None else "-"
-            lines.append(
-                f"| {name} | {a2ui_str} | {qa_val} | {inference_time_str} |"
-                f" {path_str} | {dec_ms_str} | {sample_status_str} |"
-            )
-        else:
-            lines.append(
-                f"| {name} | {a2ui_str} | {qa_val} | {inference_time_str} |"
-                f" {sample_status_str} |"
-            )
+        cells = [
+            name,
+            a2ui_str,
+            str(qa_val),
+            inference_time_str,
+            *(formatter(sample) for _, formatter in extra_columns),
+            sample_status_str,
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
 
         if not passed_sample:
             failures.append((

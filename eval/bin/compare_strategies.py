@@ -25,9 +25,12 @@ import sys
 from typing import Any, Sequence
 
 BIN_DIR = Path(__file__).parent.resolve()
-if str(BIN_DIR) not in sys.path:
-    sys.path.insert(0, str(BIN_DIR))
+EVAL_DIR = BIN_DIR.parent
+for _path in (BIN_DIR, EVAL_DIR):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
+from a2ui_eval.strategies import collect_group_variant  # noqa: E402
 from report_evals import extract_run_labels, load_log_data, strategy_summary  # noqa: E402
 
 
@@ -72,28 +75,26 @@ def summarize_log_groups(
         version = labels.get("version") or "unknown"
         strategy = labels.get("strategy") or "unknown"
         samples = data.get("samples") or []
-        backend: str | None = None
-        for s in samples:
-            b = s.get("metadata", {}).get("decision_backend")
-            if b:
-                backend = str(b)
-                break
-        key = (version, strategy, backend)
+        variant = collect_group_variant(samples, strategy=strategy)
+        key = (version, strategy, variant)
         groups.setdefault(key, []).extend(samples)
 
     rows: list[dict[str, Any]] = []
-    for (version, strategy, backend), samples in sorted(
+    for (version, strategy, variant), samples in sorted(
         groups.items(),
         key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or ""),
     ):
-        synthetic_log = {"samples": samples}
+        synthetic_log = {
+            "eval": {"metadata": {"version": version, "strategy": strategy}},
+            "samples": samples,
+        }
         summary = strategy_summary(synthetic_log)
         rows.append({
             "version": version,
             "strategy": strategy,
-            "decision_backend": backend,
-            "decision_backend_kind": summary["decision_backend_kind"],
-            "decision_model_id": summary["decision_model_id"],
+            "decision_backend": variant,
+            "decision_backend_kind": summary.get("decision_backend_kind"),
+            "decision_model_id": summary.get("decision_model_id"),
             "total_samples": summary["total_samples"],
             "algorithmic_pass_rate": summary["algorithmic_pass_rate"],
             "judge_pass_rate": summary["judge_pass_rate"],
@@ -101,9 +102,9 @@ def summarize_log_groups(
             "median_input_tokens": summary["median_input_tokens"],
             "median_output_tokens": summary["median_output_tokens"],
             "median_duration_seconds": summary["median_duration_seconds"],
-            "median_decision_latency_ms": summary["median_decision_latency_ms"],
-            "round_trips_per_surface": summary["round_trips_per_surface"],
-            "fallback_rate": summary["fallback_rate"],
+            "median_decision_latency_ms": summary.get("median_decision_latency_ms"),
+            "round_trips_per_surface": summary.get("round_trips_per_surface"),
+            "fallback_rate": summary.get("fallback_rate", 0.0),
             "cached": summary["cached"],
         })
     return rows
