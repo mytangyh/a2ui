@@ -30,7 +30,7 @@ for _path in (BIN_DIR, EVAL_DIR):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from a2ui_eval.strategies import collect_group_variant  # noqa: E402
+from a2ui_eval.report_hooks import collect_group_variant  # noqa: E402
 from report_evals import extract_run_labels, load_log_data, strategy_summary  # noqa: E402
 
 

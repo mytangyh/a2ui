@@ -28,7 +28,7 @@ EVAL_DIR = Path(__file__).resolve().parents[1]
 if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
-from a2ui_eval.strategies import (  # noqa: E402
+from a2ui_eval.report_hooks import (  # noqa: E402
     collect_sample_columns,
     collect_strategy_summary,
 )
