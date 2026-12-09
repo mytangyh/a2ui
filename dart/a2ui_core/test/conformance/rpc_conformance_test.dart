@@ -129,8 +129,9 @@ class _ScenarioLocalFunction extends FunctionImplementation {
   _ScenarioLocalFunction({
     required super.name,
     required super.returnType,
-    this._setData,
-  }) : super(
+    Map<String, Object?>? setData,
+  }) : _setData = setData,
+       super(
          argumentSchema: Schema.fromMap({'type': 'object'}),
          allowedCallers: AllowedCallers.rendererOrAgent,
          requiresUserActivation: false,

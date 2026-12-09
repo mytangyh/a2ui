@@ -82,7 +82,12 @@ Future<Size> _sizeOf(
       'align': align,
       'children': ['image'],
     },
-    {'id': 'image', 'component': 'Image', 'url': url, 'variant': ?variant},
+    {
+      'id': 'image',
+      'component': 'Image',
+      'url': url,
+      if (variant != null) 'variant': variant,
+    },
   ]);
   return tester.getSize(find.byType(Image));
 }
@@ -119,7 +124,11 @@ void main() {
         _,
       ) async {
         await _pumpImages(tester, [
-          _image({'url': _wide, 'fit': ?fit, 'variant': ?variant}),
+          _image({
+            'url': _wide,
+            if (fit != null) 'fit': fit,
+            if (variant != null) 'variant': variant,
+          }),
         ]);
 
         expect(_imageWidget(tester).fit, expected);

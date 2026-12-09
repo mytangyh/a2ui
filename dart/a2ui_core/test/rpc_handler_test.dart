@@ -61,7 +61,11 @@ CallRendererFunctionMessage _inbound(
 }) => CallRendererFunctionMessage(
   version: version,
   functionCallId: id,
-  callFunction: {'@call': name, 'catalogId': ?catalogId, 'args': args},
+  callFunction: {
+    '@call': name,
+    if (catalogId != null) 'catalogId': catalogId,
+    'args': args,
+  },
 );
 
 void main() {
@@ -74,21 +78,21 @@ void main() {
       _Fn('echo', (args, _) => args['value']),
       _Fn(
         'rendererOnly',
-        (_, _) => 'local',
+        (_, __) => 'local',
         allowedCallers: AllowedCallers.rendererOnly,
       ),
       _Fn(
         'agentOnly',
-        (_, _) => 'agent',
+        (_, __) => 'agent',
         allowedCallers: AllowedCallers.agentOnly,
       ),
-      _Fn('gated', (_, _) => 'opened', requiresUserActivation: true),
-      _Fn('boom', (_, _) => throw StateError('kaboom')),
-      _Fn('boomA2ui', (_, _) => throw A2uiDataError('data gone')),
-      _Fn('boomEmpty', (_, _) => throw A2uiError('')),
-      _Fn('later', (_, _) => Future<Object?>.delayed(Duration.zero, () => 42)),
-      _Fn('sig', (_, _) => signal<Object?>('from-signal')),
-      _Fn('nothing', (_, _) => null),
+      _Fn('gated', (_, __) => 'opened', requiresUserActivation: true),
+      _Fn('boom', (_, __) => throw StateError('kaboom')),
+      _Fn('boomA2ui', (_, __) => throw A2uiDataError('data gone')),
+      _Fn('boomEmpty', (_, __) => throw A2uiError('')),
+      _Fn('later', (_, __) => Future<Object?>.delayed(Duration.zero, () => 42)),
+      _Fn('sig', (_, __) => signal<Object?>('from-signal')),
+      _Fn('nothing', (_, __) => null),
       _Fn(
         'typed',
         (args, _) => (args['amount'] as num) * 2,
@@ -606,7 +610,7 @@ void main() {
       () async {
         final Catalog<ComponentApi, FunctionImplementation> other = _catalog(
           'other',
-          [_Fn('ping', (_, _) => 'pong')],
+          [_Fn('ping', (_, __) => 'pong')],
         );
         final h = RpcHandler(
           catalogs: [catalog, other],
@@ -1057,17 +1061,17 @@ void main() {
           BasicCatalog.v1_0().functions['formatString']!;
       final Catalog<ComponentApi, FunctionImplementation> boundaryCat =
           _catalog('boundary-cat', [
-            _Fn('mutatingAllowed', (_, _) {
+            _Fn('mutatingAllowed', (_, __) {
               sideEffects.add('mutated');
               return 'ok';
             }, allowedCallers: AllowedCallers.rendererOrAgent),
-            _Fn('secretRendererOnly', (_, _) {
+            _Fn('secretRendererOnly', (_, __) {
               sideEffects.add('leaked');
               return 'SECRET';
             }, allowedCallers: AllowedCallers.rendererOnly),
             _Fn(
               'agentOnlyFn',
-              (_, _) => 'AGENT_SECRET',
+              (_, __) => 'AGENT_SECRET',
               allowedCallers: AllowedCallers.agentOnly,
             ),
             _Fn(

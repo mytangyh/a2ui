@@ -19,21 +19,27 @@ description: >-
 repository: https://github.com/a2ui-project/a2ui/tree/main/dart/a2ui_core
 version: 0.10.0
 
-resolution: workspace
-
 environment:
-  sdk: ">=3.13.0 <4.0.0"
+  sdk: ">=3.6.2 <4.0.0"
 
 dependencies:
   collection: ^1.18.0
-  intl: ^0.20.0
+  intl: ^0.19.0
   json_schema_builder: ^0.1.7
   logging: ^1.3.0
-  meta: ^1.17.0
+  meta: ^1.15.0
   preact_signals: ">=1.9.4 <8.0.0"
 
 dev_dependencies:
+  dart_style: 3.0.1
   fake_async: ^1.3.3
   path: ^1.9.0
   test: ^1.26.2
   yaml: ^3.1.2
+
+dependency_overrides:
+  json_schema_builder:
+    git:
+      url: https://github.com/mytangyh/genui.git
+      ref: 7bce906e176a87335b75d52eb99b604706bbf5be
+      path: packages/json_schema_builder

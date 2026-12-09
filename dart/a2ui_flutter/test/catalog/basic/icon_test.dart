@@ -97,7 +97,7 @@ void main() {
           },
         ],
         catalog: _catalog,
-        data: {'icon': ?value},
+        data: {if (value != null) 'icon': value},
       );
 
       expect(_iconOf(tester), Icons.help_outline);

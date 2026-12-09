@@ -89,7 +89,9 @@ class _Response extends Fake implements HttpClientResponse {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => Stream<List<int>>.fromIterable([?_body]).listen(
+  }) => Stream<List<int>>.fromIterable([
+    if (_body case final body?) body,
+  ]).listen(
     onData,
     onError: onError,
     onDone: onDone,

@@ -19,5 +19,5 @@ import '../../component_props.dart';
 String? checkHint(ComponentProps props) => [
   for (final result in props.validationResults)
     if (result.severity == 'warning' || result.severity == 'info')
-      ?result.message,
+      if (result.message case final message?) message,
 ].firstOrNull;

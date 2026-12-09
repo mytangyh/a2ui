@@ -323,7 +323,7 @@ void main() {
         'protocolVersion is below 1.0', () {
       Map<String, Object?> docWithVersion(String? protocolVersion) => {
         'catalogId': 'https://example.com/pre_v1_validation_catalog',
-        'protocolVersion': ?protocolVersion,
+        if (protocolVersion != null) 'protocolVersion': protocolVersion,
         'functions': {
           'checkEmail': {
             'returnType': 'validationResult',
@@ -517,6 +517,7 @@ void main() {
         components: const [],
         functions: [fn],
       );
+      // ignore: deprecated_member_use_from_same_package
       final Map<String, Object?> schema = catalog.catalogSchema;
       final functions = schema['functions']! as Map<String, Object?>;
       final fnSchema = functions['customFn']! as Map<String, Object?>;
@@ -763,7 +764,7 @@ void main() {
         components: const [],
         functions: [_EchoFunction()],
       );
-      final context = DataContext(DataModel(), (_, _, _) => null, '/');
+      final context = DataContext(DataModel(), (_, __, ___) => null, '/');
 
       expect(catalog.invoke('echo', {'value': 'hi'}, context), 'hi');
       expect(
@@ -779,7 +780,7 @@ void main() {
     });
 
     group('invoke checks a validation result argument', () {
-      final context = DataContext(DataModel(), (_, _, _) => null, '/');
+      final context = DataContext(DataModel(), (_, __, ___) => null, '/');
       const result = ValidationResult(valid: true);
 
       /// A catalog whose `echo` takes a `value` object of [properties].
@@ -866,7 +867,7 @@ void main() {
     });
 
     group('invoke resolves argument schema references', () {
-      final context = DataContext(DataModel(), (_, _, _) => null, '/');
+      final context = DataContext(DataModel(), (_, __, ___) => null, '/');
 
       Catalog<ComponentApi, FunctionImplementation> catalogWith(String ref) =>
           Catalog<ComponentApi, FunctionImplementation>(
@@ -1690,7 +1691,7 @@ void main() {
 
     Map<String, Object?> labelDocument(String? version) => {
       'catalogId': 'label',
-      'protocolVersion': ?version,
+      if (version != null) 'protocolVersion': version,
       'components': {
         'Label': {
           'type': 'object',
@@ -1868,7 +1869,7 @@ void main() {
                       'properties': {
                         'primaryColor': {'type': 'string'},
                       },
-                      'additionalProperties': ?open,
+                      if (open != null) 'additionalProperties': open,
                     },
                   },
                 }).validationSchema[r'$defs']!

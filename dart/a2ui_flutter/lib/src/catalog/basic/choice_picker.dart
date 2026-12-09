@@ -15,6 +15,7 @@
 import 'package:a2ui_core/a2ui_core.dart';
 // ignore: deprecated_member_use, see https://github.com/a2ui-project/a2ui/issues/3235
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../component_implementation.dart';
 import '../../component_props.dart';
@@ -93,6 +94,7 @@ class _ChoicePicker extends StatefulWidget {
 
 class _ChoicePickerState extends State<_ChoicePicker> {
   late final TextEditingController _filter;
+  final List<FocusNode> _radioNodes = [];
 
   @override
   void initState() {
@@ -102,6 +104,9 @@ class _ChoicePickerState extends State<_ChoicePicker> {
 
   @override
   void dispose() {
+    for (final node in _radioNodes) {
+      node.dispose();
+    }
     _filter.dispose();
     super.dispose();
   }
@@ -208,25 +213,58 @@ class _ChoicePickerState extends State<_ChoicePicker> {
         ],
       );
 
-  Widget _radios(List<(int, _Option)> visible, List<String> selected) =>
-      RadioGroup<String>(
-        groupValue: selected.firstOrNull,
-        onChanged: (value) {
-          if (value != null) _toggle(value);
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (int i, _Option option) in visible)
-              RadioListTile<String>(
+  Widget _radios(List<(int, _Option)> visible, List<String> selected) {
+    while (_radioNodes.length < visible.length) {
+      _radioNodes.add(FocusNode());
+    }
+    while (_radioNodes.length > visible.length) {
+      _radioNodes.removeLast().dispose();
+    }
+    final String? value = selected.firstOrNull;
+    final int checked = visible.indexWhere((entry) => entry.$2.value == value);
+    // A radio group has one tab stop. Arrow keys move and select, wrapping
+    // within the visible choices even when a filter hides some options.
+    return Focus(
+      canRequestFocus: false,
+      includeSemantics: false,
+      onKeyEvent: (_, event) {
+        if (!_enabled || event is! KeyDownEvent) return KeyEventResult.ignored;
+        final int from = _radioNodes.indexWhere((node) => node.hasFocus);
+        if (from < 0) return KeyEventResult.ignored;
+        final int step = switch (event.logicalKey) {
+          LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowUp => -1,
+          LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowDown => 1,
+          _ => 0,
+        };
+        if (step == 0) return KeyEventResult.ignored;
+        final int next = (from + step) % visible.length;
+        _radioNodes[next].requestFocus();
+        _toggle(visible[next].$2.value);
+        return KeyEventResult.handled;
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, (i, option)) in visible.indexed)
+            ExcludeFocusTraversal(
+              excluding: index != (checked < 0 ? 0 : checked),
+              child: RadioListTile<String>(
                 key: ValueKey<int>(i),
+                focusNode: _radioNodes[index],
                 value: option.value,
-                enabled: _enabled,
+                groupValue: value,
+                onChanged: _enabled
+                    ? (value) {
+                        if (value != null) _toggle(value);
+                      }
+                    : null,
                 title: Text(option.label),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
               ),
-          ],
-        ),
-      );
+            ),
+        ],
+      ),
+    );
+  }
 }

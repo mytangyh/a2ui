@@ -243,7 +243,8 @@ class SurfaceComponentsModel {
 
   /// Creates an empty model whose graph queries find child references through
   /// [_catalog]'s reference properties, or find none when [_catalog] is null.
-  SurfaceComponentsModel({this._catalog});
+  SurfaceComponentsModel({Catalog<ComponentApi, FunctionApi>? catalog})
+    : _catalog = catalog;
 
   /// Which properties hold child references, per component type.
   ///

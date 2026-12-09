@@ -1560,7 +1560,7 @@ void main() {
       expect(fresh.protocolVersion, '1.0');
       bool atLeastV10(SurfaceModel<ComponentApi> s) => DataContext(
         s.dataModel,
-        (_, _, _) => null,
+        (_, __, ___) => null,
         '/',
         protocolVersion: A2uiProtocolVersion.tryParseSemVer(s.protocolVersion!),
       ).atLeastV10;

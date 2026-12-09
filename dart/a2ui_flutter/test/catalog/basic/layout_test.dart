@@ -46,7 +46,7 @@ Map<String, Object?> _text(String id, String text, {num? weight}) => {
   'id': id,
   'component': 'Text',
   'text': text,
-  'weight': ?weight,
+  if (weight != null) 'weight': weight,
 };
 
 Map<String, Object?> _flex(
@@ -59,8 +59,8 @@ Map<String, Object?> _flex(
   'id': id,
   'component': type,
   'children': children,
-  'justify': ?justify,
-  'align': ?align,
+  if (justify != null) 'justify': justify,
+  if (align != null) 'align': align,
 };
 
 Size _size(WidgetTester tester, String text) => tester.getSize(find.text(text));

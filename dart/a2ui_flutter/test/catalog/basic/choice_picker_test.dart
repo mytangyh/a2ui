@@ -16,6 +16,7 @@ import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_flutter/v0_9/basic_catalog.dart';
 // ignore: deprecated_member_use, see https://github.com/a2ui-project/a2ui/issues/3235
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/basic_test_catalog.dart';
@@ -45,13 +46,10 @@ Future<SurfaceHarness> _pumpPicker(
 );
 
 bool _radioSelected(WidgetTester tester, String label) {
-  final RadioGroup<String> group = tester.widget<RadioGroup<String>>(
-    find.byType(RadioGroup<String>),
-  );
   final RadioListTile<String> tile = tester.widget<RadioListTile<String>>(
     find.widgetWithText(RadioListTile<String>, label),
   );
-  return group.groupValue == tile.value;
+  return tile.groupValue == tile.value;
 }
 
 bool? _checked(WidgetTester tester, String label) => tester
@@ -80,6 +78,30 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(_radioSelected(tester, 'Banana'), isTrue);
       expect(_radioSelected(tester, 'Apple'), isFalse);
+    });
+
+    testWidgets('tabs to the selection and wraps with arrow keys', (
+      tester,
+    ) async {
+      final SurfaceHarness harness = await _pumpPicker(
+        tester,
+        {'value': {'path': '/fruit'}},
+        data: {'fruit': ['cherry']},
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final cherry = tester.widget<RadioListTile<String>>(
+        find.widgetWithText(RadioListTile<String>, 'Cherry'),
+      );
+      expect(cherry.focusNode!.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(harness.data('/fruit'), ['apple']);
+      expect(_radioSelected(tester, 'Apple'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(harness.data('/fruit'), ['cherry']);
+      expect(cherry.focusNode!.hasFocus, isTrue);
     });
 
     testWidgets('writes the picked option as a one-item list', (tester) async {

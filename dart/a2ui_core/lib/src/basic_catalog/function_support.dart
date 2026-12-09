@@ -52,8 +52,8 @@ class BasicFunction extends FunctionImplementation {
     super.description,
     super.allowedCallers,
     super.requiresUserActivation,
-    required this._body,
-  });
+    required BasicFunctionBody body,
+  }) : _body = body;
 
   final BasicFunctionBody _body;
 

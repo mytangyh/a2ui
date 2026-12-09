@@ -277,7 +277,7 @@ void main() {
       expect(data.label, 'Volume');
       expect(data.value, '4');
       expect(data.increasedValue, '5');
-      expect(data.flagsCollection.isSlider, isTrue);
+      expect(data.hasFlag(SemanticsFlag.isSlider), isTrue);
       expect(data.hasAction(SemanticsAction.increase), isTrue);
     });
 

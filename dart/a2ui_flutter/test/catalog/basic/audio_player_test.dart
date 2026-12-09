@@ -76,7 +76,7 @@ void main() {
             'id': 'root',
             'component': 'AudioPlayer',
             'url': _url,
-            'description': ?description,
+            if (description != null) 'description': description,
           },
         ], catalog: _catalog);
 

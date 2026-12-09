@@ -19,7 +19,7 @@
 /// Each document is read with `Catalog.fromJson`, and the resulting model is
 /// written out as `ComponentApi` and `FunctionApi` definitions and a
 /// `Catalog` with the document's metadata and shared definitions. The output
-/// is formatted with `dart format`.
+/// uses the release catalog formatting.
 ///
 /// Run from the package directory after editing a published catalog:
 ///
@@ -37,6 +37,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:a2ui_core/a2ui_core.dart';
+import 'package:dart_style/dart_style.dart';
 import 'package:json_schema_builder/json_schema_builder.dart';
 
 /// A published catalog document and the Dart library generated from it.
@@ -67,13 +68,13 @@ const List<BasicCatalogSource> sources = [
   ),
 ];
 
-Future<void> main(List<String> arguments) async {
+void main(List<String> arguments) {
   final bool check = arguments.contains('--check');
   var stale = false;
   for (final BasicCatalogSource entry in sources) {
     final document =
         jsonDecode(readSource(entry.source)) as Map<String, Object?>;
-    final String generated = await format(render(entry, document));
+    final String generated = format(render(entry, document));
     final file = File(entry.output);
     if (check) {
       if (!file.existsSync() || file.readAsStringSync() != generated) {
@@ -108,38 +109,28 @@ String readSource(String source) {
   }
 }
 
-/// The `dart` CLI executable (`Platform.resolvedExecutable` when running under
-/// `dart`, or `dart` on `PATH` when running under `flutter_tester`).
-String get dartExecutable {
-  final String exe = Platform.resolvedExecutable;
-  final String name = exe.split(Platform.pathSeparator).last;
-  return (name == 'dart' || name == 'dart.exe') ? exe : 'dart';
-}
-
-/// [source] formatted by `dart format` as a library of this package.
-///
-/// The source is formatted in a scratch file under `.dart_tool`, so the
-/// formatter applies this package's language version, as it does to the
-/// checked-in file.
-Future<String> format(String source) async {
-  final scratch = Directory('.dart_tool/generate_basic_catalogs');
-  scratch.createSync(recursive: true);
-  final file = File('${scratch.path}/catalog.g.dart');
-  file.writeAsStringSync(source);
-  final ProcessResult result = await Process.run(dartExecutable, [
-    'format',
-    file.path,
-  ]);
-  if (result.exitCode != 0) {
-    throw StateError('dart format failed:\n${result.stdout}${result.stderr}');
+/// Uses the release catalog's tall formatting style on Dart 3.6.
+String format(String source) {
+  final formatted = DartFormatter(
+    languageVersion: DartFormatter.latestLanguageVersion,
+  ).format(source);
+  // The release formatter keeps a literal next to its key if moving it to
+  // the following line still exceeds the page width.
+  final lines = formatted.split('\n');
+  final result = <String>[];
+  for (final line in lines) {
+    final value = line.trimLeft();
+    if (line.length > 80 &&
+        result.isNotEmpty &&
+        result.last.endsWith(':') &&
+        (value.startsWith("'") || value.startsWith('"') ||
+            value.startsWith("r'") || value.startsWith('r"'))) {
+      result.last = '${result.last} $value';
+    } else {
+      result.add(line);
+    }
   }
-  final String formatted = file.readAsStringSync();
-  scratch.deleteSync(recursive: true);
-  final dartToolDir = Directory('.dart_tool');
-  if (dartToolDir.existsSync() && dartToolDir.listSync().isEmpty) {
-    dartToolDir.deleteSync();
-  }
-  return formatted;
+  return result.join('\n');
 }
 
 /// The Dart library defining the catalog [document] describes.

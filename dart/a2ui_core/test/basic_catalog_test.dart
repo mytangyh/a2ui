@@ -145,9 +145,9 @@ void main() {
         jsonDecode(File(resolveConformancePath('../$path')).readAsStringSync())
             as Map<String, Object?>;
 
-    test('the generated definitions are up to date', () async {
+    test('the generated definitions are up to date', () {
       for (final codegen.BasicCatalogSource entry in codegen.sources) {
-        final String generated = await codegen.format(
+        final String generated = codegen.format(
           codegen.render(entry, published(entry.source)),
         );
         expect(

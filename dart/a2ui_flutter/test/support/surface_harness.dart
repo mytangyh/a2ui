@@ -33,7 +33,7 @@ Map<String, Object?> createSurface(
   'createSurface': {
     'surfaceId': surfaceId,
     'catalogId': catalogId,
-    'theme': ?theme,
+    if (theme != null) 'theme': theme,
   },
 };
 

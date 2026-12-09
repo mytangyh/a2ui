@@ -563,13 +563,13 @@ void main() {
     Map<String, Object?> alpha({String? catalogId}) => {
       'id': 'root',
       'component': 'Alpha',
-      'catalogId': ?catalogId,
+      if (catalogId != null) 'catalogId': catalogId,
       'a': 'x',
     };
     Map<String, Object?> beta({String? catalogId}) => {
       'id': 'root',
       'component': 'Beta',
-      'catalogId': ?catalogId,
+      if (catalogId != null) 'catalogId': catalogId,
       'a': 'x',
     };
     final Map<String, Object?> bogus = {
@@ -791,7 +791,7 @@ CatalogApi _versionedCatalog(String? protocolVersion) {
   final String common = v1 ? _v1CommonTypes : _v0_9CommonTypes;
   return Catalog.fromJson({
     'catalogId': 'versioned',
-    'protocolVersion': ?protocolVersion,
+    if (protocolVersion != null) 'protocolVersion': protocolVersion,
     'components': {
       'Box': {
         'type': 'object',

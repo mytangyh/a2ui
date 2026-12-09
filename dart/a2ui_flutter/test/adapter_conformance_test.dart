@@ -48,7 +48,7 @@ void main() {
             'suite': 'core/accessibility.yaml',
             'case': name,
             'status': status,
-            'reason': ?reason,
+            if (reason != null) 'reason': reason,
           });
         });
         try {
@@ -89,7 +89,7 @@ void main() {
             'suite': 'core/adapter_conformance.yaml',
             'case': name,
             'status': status,
-            'reason': ?reason,
+            if (reason != null) 'reason': reason,
           });
         });
         try {
@@ -128,7 +128,7 @@ void main() {
             'suite': 'adapter/adapter_conformance_v0_9.yaml',
             'case': name,
             'status': status,
-            'reason': ?reason,
+            if (reason != null) 'reason': reason,
           });
         });
         try {

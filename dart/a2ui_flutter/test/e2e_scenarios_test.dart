@@ -83,7 +83,7 @@ void main() {
               'suite': suiteRelPath,
               'case': name,
               'status': status,
-              'reason': ?reason,
+              if (reason != null) 'reason': reason,
             });
           });
           try {

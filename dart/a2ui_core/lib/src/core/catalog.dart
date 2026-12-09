@@ -562,12 +562,14 @@ class Catalog<C extends ComponentApi, F extends FunctionApi> {
     required this.title,
     required this.description,
     required this.protocolVersion,
-    required this._declaredProtocolVersion,
+    required String? declaredProtocolVersion,
     required this.instructions,
     required Map<String, Object?> definitions,
     required Map<String, Object?> otherFields,
-    required this._layout,
-  }) : components = _indexComponents(id, components),
+    required _DocumentLayout layout,
+  }) : _declaredProtocolVersion = declaredProtocolVersion,
+       _layout = layout,
+       components = _indexComponents(id, components),
        functions = _indexFunctions(id, functions, protocolVersion, definitions),
        definitions = _frozenCopy(definitions)! as Map<String, Object?>,
        _otherFields = _frozenCopy(otherFields)! as Map<String, Object?>;
@@ -1788,7 +1790,7 @@ class Catalog<C extends ComponentApi, F extends FunctionApi> {
     final cleanSchema = <String, Object?>{
       for (final MapEntry<String, Object?> entry in compMap.entries)
         if (!merged.contains(entry.key)) entry.key: entry.value,
-      'description': ?compDesc,
+      if (compDesc != null) 'description': compDesc,
       'properties': {
         for (final MapEntry<String, Object?> entry in orderedProperties.entries)
           entry.key: _normalizePropertyRefs(
@@ -2983,7 +2985,7 @@ class Catalog<C extends ComponentApi, F extends FunctionApi> {
 
     return {
       r'$schema': jsonSchemaDialect,
-      'protocolVersion': ?emittedVersion,
+      if (emittedVersion != null) 'protocolVersion': emittedVersion,
       'catalogId': id,
       if (instructions != null) 'instructions': instructions,
       'components': serializedComponents,

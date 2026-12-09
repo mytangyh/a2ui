@@ -203,7 +203,8 @@ String _toIsoString(DateTime instant) {
 Map<String, DateSymbols>? _dateSymbols;
 
 DateSymbols _dateSymbolsFor(String locale) {
-  final Map<String, DateSymbols> symbols = _dateSymbols ??= dateTimeSymbolMap();
+  final Map<String, DateSymbols> symbols = _dateSymbols ??=
+      dateTimeSymbolMap().cast<String, DateSymbols>();
   return symbols[locale] ??
       symbols[locale.split('_').first] ??
       symbols[_fallbackLocale] ??

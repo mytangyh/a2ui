@@ -17,6 +17,7 @@ import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_flutter/basic_catalog.dart';
 // ignore: deprecated_member_use, see https://github.com/a2ui-project/a2ui/issues/3235
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player/video_player.dart';
 
@@ -35,7 +36,7 @@ Map<String, Object?> _createSurface(
     'surfaceId': testSurfaceId,
     'catalogId': BasicCatalog.v1_0Id,
     'components': components,
-    'dataModel': ?dataModel,
+    if (dataModel != null) 'dataModel': dataModel,
   },
 };
 
@@ -345,16 +346,22 @@ void main() {
       ]);
 
       expect(
-        tester.getSemantics(find.bySemanticsLabel(RegExp('^Unread'))),
-        isSemantics(isLiveRegion: true),
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('^Unread')))
+            .hasFlag(SemanticsFlag.isLiveRegion),
+        true,
       );
       expect(
-        tester.getSemantics(find.bySemanticsLabel(RegExp('^Status'))),
-        isSemantics(isLiveRegion: true),
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('^Status')))
+            .hasFlag(SemanticsFlag.isLiveRegion),
+        true,
       );
       expect(
-        tester.getSemantics(find.bySemanticsLabel(RegExp('^Old'))),
-        isSemantics(isLiveRegion: false),
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('^Old')))
+            .hasFlag(SemanticsFlag.isLiveRegion),
+        false,
       );
       semantics.dispose();
     });
@@ -502,10 +509,10 @@ void main() {
         dataModel: {'volume': 0.7},
       );
 
-      expect(
-        tester.getSemantics(find.byType(Slider)),
-        isSemantics(value: '0.7', increasedValue: '0.8', decreasedValue: '0.6'),
-      );
+      final data = tester.getSemantics(find.byType(Slider)).getSemanticsData();
+      expect(data.value, '0.7');
+      expect(data.increasedValue, '0.8');
+      expect(data.decreasedValue, '0.6');
       semantics.dispose();
     });
 

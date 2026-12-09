@@ -339,7 +339,7 @@ void main() {
     group('validationRegexp', () {
       Map<String, Object?> zip([Object? value]) => _field({
         'label': 'ZIP',
-        'value': ?value,
+        if (value != null) 'value': value,
         'validationRegexp': '[0-9]{5}',
       });
 

@@ -44,15 +44,15 @@ Map<String, Object?> _list(
   'id': id,
   'component': 'List',
   'children': children,
-  'direction': ?direction,
-  'align': ?align,
+  if (direction != null) 'direction': direction,
+  if (align != null) 'align': align,
 };
 
 Map<String, Object?> _text(String id, String text, {num? weight}) => {
   'id': id,
   'component': 'Text',
   'text': text,
-  'weight': ?weight,
+  if (weight != null) 'weight': weight,
 };
 
 /// A template list over `/items`, each item a Text of its `name`.

@@ -56,7 +56,7 @@ Map<String, Object?> v09InlineCatalog(Map<String, Object?> document) {
     'catalogId': document['catalogId'],
     if (components.isNotEmpty) 'components': components,
     if (functions.isNotEmpty) 'functions': functions,
-    'theme': ?theme,
+    if (theme != null) 'theme': theme,
   };
 }
 
@@ -152,7 +152,7 @@ class _V09Refs {
         if (entry.key != r'$ref') entry.key! as String: rewrite(entry.value),
     };
     if (ref is! String || !ref.startsWith('#')) {
-      return <String, Object?>{r'$ref': ?ref, ...rest};
+      return <String, Object?>{if (ref != null) r'$ref': ref, ...rest};
     }
     if (ref.startsWith(_defsPrefix) &&
         _commonDefs.contains(ref.substring(_defsPrefix.length))) {

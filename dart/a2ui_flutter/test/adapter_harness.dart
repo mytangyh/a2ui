@@ -15,7 +15,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:ui' show CheckedState;
 
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
@@ -1657,22 +1656,23 @@ void _assertComponentSemantics(
     expect(_hasRole(subtreeData, expectedRole), isTrue);
   }
   if (spec['checked'] case final bool expectedChecked) {
-    final CheckedState expectedState = expectedChecked
-        ? CheckedState.isTrue
-        : CheckedState.isFalse;
     expect(
-      subtreeData.any((d) => d.flagsCollection.isChecked == expectedState),
+      subtreeData.any((d) => d.hasFlag(SemanticsFlag.hasCheckedState) &&
+          !d.hasFlag(SemanticsFlag.isCheckStateMixed) &&
+          d.hasFlag(SemanticsFlag.isChecked) == expectedChecked),
       isTrue,
     );
   }
 }
 
 bool _hasRole(List<SemanticsData> data, String role) => switch (role) {
-  'button' => data.any((d) => d.flagsCollection.isButton),
-  'textbox' => data.any((d) => d.flagsCollection.isTextField),
+  'button' => data.any((d) => d.hasFlag(SemanticsFlag.isButton)),
+  'textbox' => data.any((d) => d.hasFlag(SemanticsFlag.isTextField)),
   'checkbox' => data.any(
-    (d) => d.flagsCollection.isChecked != CheckedState.none,
+    (d) => d.hasFlag(SemanticsFlag.hasCheckedState),
   ),
-  'radiogroup' => data.any((d) => d.flagsCollection.isInMutuallyExclusiveGroup),
+  'radiogroup' => data.any(
+    (d) => d.hasFlag(SemanticsFlag.isInMutuallyExclusiveGroup),
+  ),
   _ => false,
 };

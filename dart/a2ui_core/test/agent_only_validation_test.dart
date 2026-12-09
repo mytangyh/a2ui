@@ -36,8 +36,8 @@ void main() {
   CatalogApi declaring(Map<String, String> callers, {String? id}) =>
       Catalog.fromJson({
         ...basicDocument,
-        'catalogId': ?id,
-        r'$id': ?id,
+        if (id != null) 'catalogId': id,
+        if (id != null) r'$id': id,
         'functions': {
           ...functions,
           for (final MapEntry<String, String> entry in callers.entries)
@@ -663,7 +663,10 @@ void main() {
 
         Map<String, Object?> createSurface([String? catalogId]) => {
           'version': '1.0',
-          'createSurface': {'surfaceId': 's', 'catalogId': ?catalogId},
+          'createSurface': {
+            'surfaceId': 's',
+            if (catalogId != null) 'catalogId': catalogId,
+          },
         };
 
         CallRendererFunctionMessage onSurface(String surfaceId) =>

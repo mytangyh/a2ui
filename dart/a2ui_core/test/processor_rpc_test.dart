@@ -47,7 +47,7 @@ Catalog<ComponentApi, FunctionImplementation> _catalog(String id) =>
       functions: [
         _Fn('whereAmI', (_, context) => context.dataModel.get('/name')),
         _Fn('versionOf', (_, context) => context.protocolVersion?.name),
-        _Fn('slow', (_, _) async {
+        _Fn('slow', (_, __) async {
           await Future<void>.delayed(const Duration(milliseconds: 5));
           return 'late';
         }),
@@ -62,11 +62,11 @@ Map<String, Object?> _callRendererFunction(
 }) => {
   'version': '1.0',
   'callRendererFunction': {
-    'surfaceId': ?surfaceId,
+    if (surfaceId != null) 'surfaceId': surfaceId,
     'functionCallId': id,
     'callFunction': {
       '@call': name,
-      'catalogId': ?catalogId,
+      if (catalogId != null) 'catalogId': catalogId,
       'args': <String, Object?>{},
     },
   },

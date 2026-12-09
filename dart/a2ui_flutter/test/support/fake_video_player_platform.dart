@@ -126,12 +126,6 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Future<void> setPlaybackSpeed(int playerId, double speed) async {}
 
   @override
-  Future<void> setPreventsDisplaySleepDuringVideoPlayback(
-    int playerId,
-    bool preventsDisplaySleepDuringVideoPlayback,
-  ) async {}
-
-  @override
   Widget buildViewWithOptions(VideoViewOptions options) =>
       SizedBox.expand(key: ValueKey('video-view-${options.playerId}'));
 }

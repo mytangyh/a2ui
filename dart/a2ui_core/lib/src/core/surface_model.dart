@@ -202,11 +202,12 @@ class SurfaceModel<T extends ComponentApi> {
     this.protocolVersion,
     this.rootId = 'root',
     Map<String, Object?>? metadata,
-    this._callAgentFunction,
+    AgentFunctionCaller? callAgentFunction,
     this.maxAgentCallCacheEntries = 256,
-  }) : availableCatalogs = Map.unmodifiable(
+  }) : _callAgentFunction = callAgentFunction,
+       availableCatalogs = Map.unmodifiable(
          _indexCatalogs(id, protocolVersion, [
-           ?defaultCatalog,
+           if (defaultCatalog != null) defaultCatalog,
            ...availableCatalogs,
          ]),
        ),

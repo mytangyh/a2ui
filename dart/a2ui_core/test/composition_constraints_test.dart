@@ -433,7 +433,11 @@ void main() {
       String id,
       String type, [
       List<String>? children,
-    ]) => {'id': id, 'component': type, 'children': ?children};
+    ]) => {
+      'id': id,
+      'component': type,
+      if (children != null) 'children': children,
+    };
 
     for (final MapEntry(key: String name, value: ValidationConfig config)
         in configs.entries) {

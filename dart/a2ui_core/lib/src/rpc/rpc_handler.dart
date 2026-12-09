@@ -98,9 +98,9 @@ class ExecutionContext {
 class RpcHandler {
   RpcHandler({
     required this.catalogs,
-    this._outboundListener,
+    OutboundMessageListener? outboundListener,
     this.defaultTimeout = const Duration(seconds: 30),
-  });
+  }) : _outboundListener = outboundListener;
 
   /// Catalogs an inbound call may name when the target surface does not
   /// hold the catalog itself.

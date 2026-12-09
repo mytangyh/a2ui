@@ -438,7 +438,7 @@ void _runResolvePathCase(Map<String, Object?> testCase) {
   assertKnownKeys(args, _knownKeys['args:resolve_path']!, 'args:resolve_path');
   final String path = (args['path'] as String?) ?? '';
   final String contextPath = (args['contextPath'] as String?) ?? '/';
-  final context = DataContext(DataModel(), (_, _, _) => null, contextPath);
+  final context = DataContext(DataModel(), (_, __, ___) => null, contextPath);
   expect(context.resolvePath(path), equals(testCase['expect']), reason: name);
 }
 

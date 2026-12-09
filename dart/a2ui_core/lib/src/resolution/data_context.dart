@@ -162,15 +162,18 @@ class DataContext {
     this.dataModel,
     FunctionInvoker invoke,
     this.path, {
-    this._onError,
+    ExpressionErrorReporter? onError,
     this.protocolVersion,
-    this._invokerForCatalog,
+    CatalogInvokerResolver? invokerForCatalog,
     this.parent,
     int? index,
     MissingDataReporter? onMissingData,
     this.isUserActivated = false,
-    this._callAgentFunction,
-  }) : _invoke = invoke,
+    AgentFunctionCaller? callAgentFunction,
+  }) : _onError = onError,
+       _invokerForCatalog = invokerForCatalog,
+       _callAgentFunction = callAgentFunction,
+       _invoke = invoke,
        _isAgentCall = parent?._isAgentCall ?? false,
        _precheckFunction = parent?._precheckFunction,
        _explicitIndex = index,
@@ -186,22 +189,27 @@ class DataContext {
     this.dataModel,
     this._invoke,
     this.path, {
-    required this._onError,
+    required ExpressionErrorReporter? onError,
     required this.protocolVersion,
-    required this._invokerForCatalog,
+    required CatalogInvokerResolver? invokerForCatalog,
     required this.isUserActivated,
-    required this._isAgentCall,
+    required bool isAgentCall,
     void Function(String name, String? catalogId, DataContext context)?
     precheckFunction,
-    required this._callAgentFunction,
-    required this._agentCalls,
+    required AgentFunctionCaller? callAgentFunction,
+    required _AgentCallCache agentCalls,
     this.parent,
     int? index,
     String? callCatalogId = _inheritCallCatalog,
     FunctionInvoker? callCatalogInvoker,
     MissingDataReporter? onMissingData,
     Set<String>? warnedPaths,
-  }) : _precheckFunction = precheckFunction ?? parent?._precheckFunction,
+  }) : _onError = onError,
+       _invokerForCatalog = invokerForCatalog,
+       _isAgentCall = isAgentCall,
+       _callAgentFunction = callAgentFunction,
+       _agentCalls = agentCalls,
+       _precheckFunction = precheckFunction ?? parent?._precheckFunction,
        _explicitIndex = index,
        _callCatalogId = identical(callCatalogId, _inheritCallCatalog)
            ? parent?._callCatalogId
@@ -324,7 +332,7 @@ class DataContext {
         if (existingCatalogId != null)
           'catalogId': existingCatalogId
         else
-          'catalogId': ?catalogId,
+          if (catalogId != null) 'catalogId': catalogId,
         'args': <String, Object?>{
           if (rawArgs is Map)
             for (final MapEntry<Object?, Object?> entry in rawArgs.entries)

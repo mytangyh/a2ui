@@ -24,10 +24,10 @@ Map<String, Object?> _catalog({
   Map<String, Object?>? defs,
 }) => {
   'catalogId': 'https://example.com/catalogs/refs',
-  'protocolVersion': ?protocolVersion,
+  if (protocolVersion != null) 'protocolVersion': protocolVersion,
   'components': components,
-  'functions': ?functions,
-  r'$defs': ?defs,
+  if (functions != null) 'functions': functions,
+  if (defs != null) r'$defs': defs,
 };
 
 /// A component named [name] whose `value` property is [valueSchema].

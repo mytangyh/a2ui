@@ -213,10 +213,11 @@ class MessageProcessor<T extends ComponentApi> {
     void Function(A2uiRendererError)? onError,
     OutboundMessageListener? outboundListener,
     this.unifiedOutbound = false,
-    this._defaultTimeout = const Duration(seconds: 30),
+    Duration defaultTimeout = const Duration(seconds: 30),
     this.reportErrorsOnly = false,
     this.maxAgentCallCacheEntries = 256,
-  }) : _catalogs = List.of(catalogs),
+  }) : _defaultTimeout = defaultTimeout,
+       _catalogs = List.of(catalogs),
        adapterRegistry = adapterRegistry ?? VersionAdapterRegistry.standard(),
        model = SurfaceGroupModel<T>(),
        _outboundListener = outboundListener {
@@ -1283,7 +1284,7 @@ class MessageProcessor<T extends ComponentApi> {
   ) {
     final ids = <String>{
       if (surface.defaultCatalog case final catalog?) catalog.id,
-      for (final String? id in componentCatalogIds) ?id,
+      for (final String? id in componentCatalogIds) if (id != null) id,
     };
     final Iterable<Catalog<T, FunctionImplementation>> involved = ids.map(
       surface.resolveCatalog,
@@ -1405,7 +1406,7 @@ class MessageProcessor<T extends ComponentApi> {
     final Set<String> ruled =
         {
               if (defaultCatalog != null) defaultCatalog.id,
-              for (final String? id in catalogIds) ?id,
+              for (final String? id in catalogIds) if (id != null) id,
             }
             .where(
               (String id) => _rulesOf(surface.resolveCatalog(id)).isNotEmpty,
@@ -1822,10 +1823,10 @@ class MessageProcessor<T extends ComponentApi> {
       for (final MapEntry<String, Object?> e in entry.entries)
         if (!strippedKeys.contains(e.key)) e.key: e.value,
       'component': type,
-      '@catalogId': ?envCatalogId,
-      '@metadata': ?envMetadata,
-      '@accessibility': ?envAccessibility,
-      '@checks': ?envChecks,
+      if (envCatalogId != null) '@catalogId': envCatalogId,
+      if (envMetadata != null) '@metadata': envMetadata,
+      if (envAccessibility != null) '@accessibility': envAccessibility,
+      if (envChecks != null) '@checks': envChecks,
     };
   }
 

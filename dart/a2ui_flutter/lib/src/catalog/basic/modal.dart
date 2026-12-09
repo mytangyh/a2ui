@@ -185,7 +185,9 @@ class _ModalState extends State<_Modal> with WidgetsBindingObserver {
       context,
     );
     final bool wide = MediaQuery.sizeOf(context).width >= 600;
-    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    // The portal covers the view even when Scaffold removes its body insets.
+    final view = View.of(context);
+    final double keyboard = view.viewInsets.bottom / view.devicePixelRatio;
     final double height = MediaQuery.sizeOf(context).height;
     final ComponentNode<ComponentImplementation>? content = widget.content;
     final Widget body = Column(
@@ -242,8 +244,13 @@ class _ModalState extends State<_Modal> with WidgetsBindingObserver {
             ),
             if (wide)
               Dialog(
-                constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-                child: scope(body),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 280,
+                    maxWidth: 560,
+                  ),
+                  child: scope(body),
+                ),
               )
             else
               Padding(

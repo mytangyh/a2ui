@@ -40,8 +40,8 @@ Map<String, Object?> _button({
   'component': 'Button',
   'child': child,
   'action': action,
-  'variant': ?variant,
-  'checks': ?checks,
+  if (variant != null) 'variant': variant,
+  if (checks != null) 'checks': checks,
 };
 
 const Map<String, Object?> _label = {
